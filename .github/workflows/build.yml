@@ -1,4 +1,4 @@
-name: Build Lynn Launcher
+name: Build and Release Lynn Launcher
 
 on:
   push:
@@ -7,26 +7,92 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install dependencies
+
+      - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install pyinstaller
-      - name: Build executable
+
+      - name: Build launcher executable
         run: |
           pyinstaller --noconfirm --clean --onefile --windowed --name LynnLauncher LynnLauncher.py
-      - name: Upload executable
+
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+
+      - name: Create installer script
+        shell: pwsh
+        run: |
+          @'
+          #define MyAppName "Lynn Launcher"
+          #define MyAppVersion "0.3.0"
+          #define MyAppPublisher "Lynn Community"
+          #define MyAppExeName "LynnLauncher.exe"
+
+          [Setup]
+          AppId={{B1A2C3D4-E5F6-4789-ABCD-0123456789AB}
+          AppName={#MyAppName}
+          AppVersion={#MyAppVersion}
+          AppPublisher={#MyAppPublisher}
+          DefaultDirName={localappdata}\Programs\Lynn Launcher
+          DefaultGroupName=Lynn Launcher
+          DisableProgramGroupPage=yes
+          OutputDir=dist
+          OutputBaseFilename=LynnLauncher-Setup
+          Compression=lzma2
+          SolidCompression=yes
+          WizardStyle=modern
+          PrivilegesRequired=lowest
+          UninstallDisplayIcon={app}\LynnLauncher.exe
+          CloseApplications=yes
+          RestartApplications=no
+
+          [Files]
+          Source: "dist\LynnLauncher.exe"; DestDir: "{app}"; Flags: ignoreversion
+
+          [Icons]
+          Name: "{autoprograms}\Lynn Launcher"; Filename: "{app}\LynnLauncher.exe"
+          Name: "{autodesktop}\Lynn Launcher"; Filename: "{app}\LynnLauncher.exe"; Tasks: desktopicon
+
+          [Tasks]
+          Name: "desktopicon"; Description: "Создать ярлык на рабочем столе"; GroupDescription: "Дополнительные задачи:"; Flags: unchecked
+
+          [Run]
+          Filename: "{app}\LynnLauncher.exe"; Description: "Запустить Lynn Launcher"; Flags: postinstall nowait skipifsilent
+          '@ | Set-Content -Encoding UTF8 installer.iss
+
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: LynnLauncher-Windows
-          path: dist/LynnLauncher.exe
+          name: LynnLauncher-Windows-Installer
+          path: dist/LynnLauncher-Setup.exe
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Lynn Launcher ${{ github.ref_name }}
+          generate_release_notes: true
+          files: dist/LynnLauncher-Setup.exe
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
