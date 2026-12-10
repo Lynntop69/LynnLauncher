@@ -4,19 +4,21 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.request
 import webbrowser
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QThread, Signal, QTimer
 from PySide6.QtGui import QIcon
+import pyautogui
 from PySide6.QtWidgets import (
     QApplication, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
     QPushButton, QProgressBar, QVBoxLayout, QWidget
 )
 
 APP_NAME = "Lynn Launcher"
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 CONFIG_URL = "https://lynnpanel.lynntop.site/api/launcher-config"
 RELEASES_API = "https://api.github.com/repos/Lynntop69/LynnLauncher/releases/latest"
 
@@ -121,6 +123,48 @@ class DownloadWorker(QThread):
                 except OSError:
                     pass
             self.done.emit("", str(exc))
+
+class DirectJoinWorker(QThread):
+    done = Signal(str)
+
+    def __init__(self, address):
+        super().__init__()
+        self.address = address
+
+    def run(self):
+        try:
+            host, port_text = self.address.rsplit(':', 1)
+            port = int(port_text)
+            if not (1 <= port <= 65535):
+                raise ValueError('Некорректный порт сервера.')
+
+            deadline = time.time() + 240
+            game_window = None
+            while time.time() < deadline:
+                windows = pyautogui.getWindowsWithTitle('BeamNG.drive')
+                windows = [w for w in windows if w.width > 300 and w.height > 200]
+                if windows:
+                    game_window = windows[0]
+                    break
+                time.sleep(2)
+
+            if game_window is None:
+                raise RuntimeError('Окно BeamNG.drive не появилось за 4 минуты.')
+
+            game_window.activate()
+            time.sleep(2)
+            pyautogui.press('grave')
+            time.sleep(1)
+            command = (
+                'extensions.MPCoreNetwork.connectToServer('
+                + repr(host) + ', ' + str(port)
+                + ', "Lynn and Qveezzz", false)'
+            )
+            pyautogui.write(command, interval=0.015)
+            pyautogui.press('enter')
+            self.done.emit('Команда подключения отправлена в BeamNG.drive.')
+        except Exception as exc:
+            self.done.emit('Не удалось выполнить автоматическое подключение: ' + str(exc))
 
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -259,14 +303,26 @@ class MainWindow(QMainWindow):
                 webbrowser.open("https://beammp.com/")
             return
         try:
-            QApplication.clipboard().setText(self.server_address)
             subprocess.Popen([str(launcher)])
-            QMessageBox.information(
-                self, APP_NAME,
-                "BeamMP Launcher запущен. Адрес сервера скопирован — выбери Direct Connect и вставь его."
-            )
+            self.connect_btn.setEnabled(False)
+            self.connect_btn.setText('ЗАПУСКАЕМ ИГРУ…')
+            self.status.setText('●  ОЖИДАНИЕ BEAMNG.DRIVE')
+            self.join_worker = DirectJoinWorker(self.server_address)
+            self.join_worker.done.connect(self.on_direct_join_done)
+            self.join_worker.start()
         except Exception as exc:
-            QMessageBox.critical(self, APP_NAME, "Не удалось запустить BeamMP Launcher:\n" + str(exc))
+            self.connect_btn.setEnabled(True)
+            self.connect_btn.setText('ПОДКЛЮЧИТЬСЯ')
+            QMessageBox.critical(self, APP_NAME, 'Не удалось запустить BeamMP Launcher:\n' + str(exc))
+
+    def on_direct_join_done(self, message):
+        self.connect_btn.setEnabled(True)
+        self.connect_btn.setText('ПОДКЛЮЧИТЬСЯ')
+        self.status.setText('●  ГОТОВ К ПОДКЛЮЧЕНИЮ')
+        if message.startswith('Не удалось'):
+            QMessageBox.warning(self, APP_NAME, message + '\n\nМожно подключиться вручную через Direct Connect.')
+        else:
+            self.status.setText('●  ОТПРАВЛЕН ЗАПРОС НА ПОДКЛЮЧЕНИЕ')
 
     def handle_update_button(self):
         if self.latest_asset:
