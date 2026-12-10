@@ -1,23 +1,23 @@
+import hashlib
 import json
 import os
 import subprocess
 import sys
+import tempfile
 import urllib.request
 import webbrowser
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QThread, Signal
-from PySide6.QtGui import QFont
+from PySide6.QtCore import Qt, QThread, Signal, QTimer
 from PySide6.QtWidgets import (
     QApplication, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
     QPushButton, QProgressBar, QVBoxLayout, QWidget
 )
 
 APP_NAME = "Lynn Launcher"
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 CONFIG_URL = "https://lynnpanel.lynntop.site/api/launcher-config"
 RELEASES_API = "https://api.github.com/repos/Lynntop69/LynnLauncher/releases/latest"
-RELEASES_PAGE = "https://github.com/Lynntop69/LynnLauncher/releases/latest"
 
 STYLE = """
 QMainWindow, QWidget#root { background: #050608; color: #f4f6fb; }
@@ -38,9 +38,17 @@ QPushButton#secondary {
  border-radius: 10px; padding: 11px 15px; font-size: 11px; font-weight: 700;
 }
 QPushButton#secondary:hover { background: #171d26; border-color: #3b82f6; }
+QPushButton#secondary:disabled { color: #697384; }
 QProgressBar { background: #11151c; border: 0; border-radius: 3px; height: 5px; }
 QProgressBar::chunk { background: #3985ff; border-radius: 3px; }
 """
+
+def version_tuple(value):
+    parts = []
+    for item in str(value).strip().lstrip("v").split("."):
+        digits = "".join(ch for ch in item if ch.isdigit())
+        parts.append(int(digits or 0))
+    return tuple((parts + [0, 0, 0, 0])[:4])
 
 def find_beammp():
     roots = [
@@ -54,19 +62,60 @@ def find_beammp():
             return item
     return None
 
-class Worker(QThread):
+class JsonWorker(QThread):
     done = Signal(object, str)
-    def __init__(self, url, kind):
+
+    def __init__(self, url):
         super().__init__()
-        self.url, self.kind = url, kind
+        self.url = url
+
     def run(self):
         try:
-            req = urllib.request.Request(self.url, headers={"User-Agent": "LynnLauncher/" + VERSION})
-            with urllib.request.urlopen(req, timeout=12) as response:
+            req = urllib.request.Request(
+                self.url,
+                headers={"User-Agent": "LynnLauncher/" + VERSION, "Accept": "application/vnd.github+json"}
+            )
+            with urllib.request.urlopen(req, timeout=20) as response:
                 data = json.loads(response.read().decode("utf-8"))
             self.done.emit(data, "")
         except Exception as exc:
             self.done.emit({}, str(exc))
+
+class DownloadWorker(QThread):
+    done = Signal(str, str)
+
+    def __init__(self, asset):
+        super().__init__()
+        self.asset = asset
+
+    def run(self):
+        path = ""
+        try:
+            url = self.asset.get("browser_download_url", "")
+            if not url.startswith("https://github.com/"):
+                raise RuntimeError("Некорректная ссылка на установщик.")
+            req = urllib.request.Request(url, headers={"User-Agent": "LynnLauncher/" + VERSION})
+            with urllib.request.urlopen(req, timeout=60) as response:
+                data = response.read()
+            expected_size = self.asset.get("size")
+            if expected_size and len(data) != int(expected_size):
+                raise RuntimeError("Размер загруженного файла не совпадает с релизом.")
+            digest = str(self.asset.get("digest") or "")
+            if digest.startswith("sha256:"):
+                actual = hashlib.sha256(data).hexdigest()
+                if actual.lower() != digest.split(":", 1)[1].lower():
+                    raise RuntimeError("Проверка SHA-256 не пройдена.")
+            fd, path = tempfile.mkstemp(prefix="LynnLauncher-", suffix="-Setup.exe")
+            with os.fdopen(fd, "wb") as file:
+                file.write(data)
+            self.done.emit(path, "")
+        except Exception as exc:
+            if path:
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
+            self.done.emit("", str(exc))
 
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -75,6 +124,8 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(720, 520)
         self.resize(820, 590)
         self.server_address = None
+        self.latest_asset = None
+        self.latest_version = None
         self.setStyleSheet(STYLE)
 
         root = QWidget()
@@ -120,6 +171,7 @@ class MainWindow(QMainWindow):
         hero_layout.addSpacing(15)
         self.connect_btn = QPushButton("ПОДКЛЮЧИТЬСЯ")
         self.connect_btn.setObjectName("connect")
+        self.connect_btn.setEnabled(False)
         self.connect_btn.clicked.connect(self.connect_server)
         hero_layout.addWidget(self.connect_btn)
         layout.addWidget(hero, stretch=1)
@@ -168,7 +220,7 @@ class MainWindow(QMainWindow):
 
     def load_config(self):
         self.status.setText("●  ПОЛУЧАЕМ КОНФИГУРАЦИЮ")
-        self.config_worker = Worker(CONFIG_URL, "config")
+        self.config_worker = JsonWorker(CONFIG_URL)
         self.config_worker.done.connect(self.on_config)
         self.config_worker.start()
 
@@ -176,16 +228,14 @@ class MainWindow(QMainWindow):
         if error:
             self.status.setText("●  СЕРВЕР НЕ ПРОВЕРЕН")
             self.connect_btn.setEnabled(False)
-            self.update_status.setText("Не удалось получить конфигурацию сервера.")
             return
         address = data.get("server_address", "")
         if not isinstance(address, str) or not address.strip() or ":" not in address:
             self.status.setText("●  КОНФИГУРАЦИЯ НЕ ГОТОВА")
             self.connect_btn.setEnabled(False)
-            self.update_status.setText("Ожидается настройка серверной конфигурации.")
             return
         self.server_address = address.strip()
-        self.status.setText("●  КОНФИГУРАЦИЯ ПОЛУЧЕНА")
+        self.status.setText("●  ГОТОВ К ПОДКЛЮЧЕНИЮ")
         self.connect_btn.setEnabled(True)
 
     def connect_server(self):
@@ -215,23 +265,100 @@ class MainWindow(QMainWindow):
     def check_updates(self):
         self.update_btn.setEnabled(False)
         self.update_status.setText("Проверяем GitHub Releases…")
-        self.update_worker = Worker(RELEASES_API, "release")
+        self.progress.hide()
+        self.update_worker = JsonWorker(RELEASES_API)
         self.update_worker.done.connect(self.on_updates)
         self.update_worker.start()
 
     def on_updates(self, data, error):
         self.update_btn.setEnabled(True)
+        self.latest_asset = None
         if error:
-            self.update_status.setText("Не удалось проверить обновления.")
+            self.update_btn.setText("ПРОВЕРИТЬ ОБНОВЛЕНИЯ")
+            self.update_status.setText("Не удалось проверить обновления. Попробуй ещё раз.")
             return
+
         latest = str(data.get("tag_name", "")).lstrip("v")
-        if latest and latest != VERSION:
-            self.update_status.setText("Доступна версия " + latest + ". Открой страницу релиза.")
-            self.update_btn.setText("ОТКРЫТЬ ОБНОВЛЕНИЕ")
-            try:
-                self.update_btn.clicked.disconnect()
-            except Exception:
-                pass
-            self.update_btn.clicked.connect(lambda: webbrowser.open(RELEASES_PAGE))
-        else:
+        if not latest:
+            self.update_status.setText("Релиз пока не опубликован.")
+            self.update_btn.setText("ПРОВЕРИТЬ ОБНОВЛЕНИЯ")
+            return
+
+        if version_tuple(latest) <= version_tuple(VERSION):
             self.update_status.setText("Установлена последняя версия.")
+            self.update_btn.setText("ПРОВЕРИТЬ ОБНОВЛЕНИЯ")
+            return
+
+        assets = data.get("assets", [])
+        asset = next(
+            (item for item in assets if item.get("name") == "LynnLauncher-Setup.exe"),
+            None
+        )
+        if not asset:
+            self.update_status.setText("Новая версия найдена, но установщик ещё не опубликован.")
+            self.update_btn.setText("ПРОВЕРИТЬ ОБНОВЛЕНИЯ")
+            return
+
+        self.latest_version = latest
+        self.latest_asset = asset
+        self.update_status.setText("Доступна новая версия " + latest + ".")
+        self.update_btn.setText("СКАЧАТЬ И УСТАНОВИТЬ")
+        try:
+            self.update_btn.clicked.disconnect()
+        except (RuntimeError, TypeError):
+            pass
+        self.update_btn.clicked.connect(self.install_update)
+
+    def install_update(self):
+        if not self.latest_asset:
+            self.check_updates()
+            return
+        answer = QMessageBox.question(
+            self, APP_NAME,
+            "Скачать и установить Lynn Launcher " + str(self.latest_version) + "?\n"
+            "Лаунчер закроется, а установщик обновит программу.",
+            QMessageBox.Yes | QMessageBox.No
+        )
+        if answer != QMessageBox.Yes:
+            return
+
+        self.update_btn.setEnabled(False)
+        self.connect_btn.setEnabled(False)
+        self.update_status.setText("Скачиваем установщик…")
+        self.progress.show()
+        self.download_worker = DownloadWorker(self.latest_asset)
+        self.download_worker.done.connect(self.on_installer_downloaded)
+        self.download_worker.start()
+
+    def on_installer_downloaded(self, path, error):
+        self.progress.hide()
+        if error:
+            self.update_btn.setEnabled(True)
+            self.connect_btn.setEnabled(bool(self.server_address))
+            self.update_status.setText("Не удалось скачать обновление.")
+            QMessageBox.warning(self, APP_NAME, "Ошибка обновления:\n" + error)
+            return
+        try:
+            if not Path(path).is_file() or Path(path).stat().st_size < 100000:
+                raise RuntimeError("Файл установщика повреждён или слишком мал.")
+            subprocess.Popen(
+                [path],
+                close_fds=True,
+                creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+            )
+            self.update_status.setText("Запускаем установщик…")
+            QTimer.singleShot(700, QApplication.instance().quit)
+        except Exception as exc:
+            self.update_btn.setEnabled(True)
+            self.connect_btn.setEnabled(bool(self.server_address))
+            QMessageBox.critical(self, APP_NAME, "Не удалось запустить установщик:\n" + str(exc))
+
+def main():
+    app = QApplication(sys.argv)
+    app.setApplicationName(APP_NAME)
+    window = MainWindow()
+    window.show()
+    sys.exit(app.exec())
+
+if __name__ == "__main__":
+    main()
