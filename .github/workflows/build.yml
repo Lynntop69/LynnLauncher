@@ -25,11 +25,14 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pip install pyinstaller
+          pip install pyinstaller pillow
+
+      - name: Generate application icon
+        run: python build_icon.py
 
       - name: Build launcher executable
         run: |
-          pyinstaller --noconfirm --clean --onefile --windowed --name LynnLauncher LynnLauncher.py
+          pyinstaller --noconfirm --clean --onefile --windowed --name LynnLauncher --icon=assets/lynn-icon.ico --add-data "assets/lynn-icon.ico;assets" LynnLauncher.py
 
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
@@ -39,7 +42,7 @@ jobs:
         run: |
           @'
           #define MyAppName "Lynn Launcher"
-          #define MyAppVersion "0.3.0"
+          #define MyAppVersion "0.4.0"
           #define MyAppPublisher "Lynn Community"
           #define MyAppExeName "LynnLauncher.exe"
 
@@ -56,6 +59,7 @@ jobs:
           Compression=lzma2
           SolidCompression=yes
           WizardStyle=modern
+          SetupIconFile=assets\\lynn-icon.ico
           PrivilegesRequired=lowest
           UninstallDisplayIcon={app}\LynnLauncher.exe
           CloseApplications=yes
