@@ -1,26 +1,27 @@
 # Lynn Launcher
 
-A Windows desktop launcher for the Lynn BeamMP community.
+Windows desktop launcher for the Lynn BeamMP community.
 
 ## Features
-- Minimal near-black interface with restrained blue accents.
-- Server endpoint is not embedded in this public repository.
-- Reads the server endpoint from the Lynn Panel remote configuration.
-- Checks GitHub Releases for newer versions.
+- Near-black interface with restrained blue accents.
+- Server address is retrieved from the Lynn Panel API and is not embedded in this public repository or displayed in the interface.
+- Connect button opens BeamMP Launcher and copies the server address for Direct Connect.
+- Checks GitHub Releases for updates.
+- Downloads and verifies the published installer, asks for confirmation, then launches the installer.
 
 ## Remote configuration
 
-The launcher expects this endpoint:
+The launcher reads:
 
 `https://lynnpanel.lynntop.site/api/launcher-config`
 
-It must return JSON in this format:
+Expected response:
 
 ```json
 {"server_address":"host.example:30814"}
 ```
 
-The server address is deliberately not stored in this repository. It is still technically discoverable by a client that connects to the server (for example through network inspection); this design only keeps it out of public source code and the normal launcher interface.
+The endpoint is public because the client needs the address to connect. The address is not a secret from a determined client or network observer.
 
 ## Build locally
 
@@ -28,6 +29,7 @@ The server address is deliberately not stored in this repository. It is still te
 2. Run `python -m pip install -r requirements.txt`.
 3. Run `python LynnLauncher.py`.
 
-## Release build
+## Release
 
-Tag a release such as `v0.2.0` and publish a Windows installer named `LynnLauncher-Setup.exe`. The GitHub Actions workflow builds a Windows executable and installer on tag pushes.
+Update `VERSION` in `LynnLauncher.py` and `MyAppVersion` in the workflow installer script to the same version.
+Create and push a tag such as `v0.3.0`. GitHub Actions builds the EXE and Inno Setup installer, then publishes `LynnLauncher-Setup.exe` to the GitHub Release. The launcher uses that asset for in-app updates.
