@@ -9,15 +9,20 @@ import webbrowser
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QThread, Signal, QTimer
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
     QPushButton, QProgressBar, QVBoxLayout, QWidget
 )
 
 APP_NAME = "Lynn Launcher"
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 CONFIG_URL = "https://lynnpanel.lynntop.site/api/launcher-config"
 RELEASES_API = "https://api.github.com/repos/Lynntop69/LynnLauncher/releases/latest"
+
+def resource_path(relative):
+    base = getattr(sys, "_MEIPASS", str(Path(__file__).resolve().parent))
+    return str(Path(base) / relative)
 
 STYLE = """
 QMainWindow, QWidget#root { background: #050608; color: #f4f6fb; }
@@ -121,6 +126,7 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle(APP_NAME)
+        self.setWindowIcon(QIcon(resource_path("assets/lynn-icon.ico")))
         self.setMinimumSize(720, 520)
         self.resize(820, 590)
         self.server_address = None
@@ -357,6 +363,7 @@ class MainWindow(QMainWindow):
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
+    app.setWindowIcon(QIcon(resource_path("assets/lynn-icon.ico")))
     window = MainWindow()
     window.show()
     sys.exit(app.exec())
