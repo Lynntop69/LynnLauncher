@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 APP_NAME = "Lynn Launcher"
-VERSION = "0.5.1"
+VERSION = "0.5.3"
 CONFIG_URL = "https://lynnpanel.lynntop.site/api/launcher-config"
 RELEASES_API = "https://api.github.com/repos/Lynntop69/LynnLauncher/releases/latest"
 
@@ -127,6 +127,7 @@ class DownloadWorker(QThread):
 
 class DirectJoinWorker(QThread):
     done = Signal(str)
+    stage_changed = Signal(str)
 
     def __init__(self, address):
         super().__init__()
@@ -140,6 +141,8 @@ class DirectJoinWorker(QThread):
             if not (1 <= port <= 65535):
                 raise ValueError('Некорректный порт сервера.')
 
+            stage = 'Запускаем BeamNG.drive'
+            self.stage_changed.emit(stage)
             stage = 'поиск окна BeamNG.drive'
             deadline = time.time() + 240
             game_window = None
@@ -154,12 +157,18 @@ class DirectJoinWorker(QThread):
             if game_window is None:
                 raise RuntimeError('Окно BeamNG.drive не появилось за 4 минуты.')
 
+            stage = 'Открываем игру'
+            self.stage_changed.emit(stage)
             stage = 'активация окна игры'
             game_window.activate()
             time.sleep(2)
+            stage = 'Подготавливаем BeamMP Multiplayer'
+            self.stage_changed.emit(stage)
             stage = 'открытие консоли BeamNG.drive'
             pyautogui.press('grave')
             time.sleep(1)
+            stage = 'Загружаем интерфейс BeamMP'
+            self.stage_changed.emit(stage)
             stage = 'переход в меню BeamMP Multiplayer'
             pyperclip.copy("core_gamestate.setGameState('multiplayer', 'beammp', 'multiplayer')")
             pyautogui.hotkey('ctrl', 'v')
@@ -170,6 +179,8 @@ class DirectJoinWorker(QThread):
             stage = 'повторное открытие консоли BeamNG.drive'
             pyautogui.press('grave')
             time.sleep(1)
+            stage = 'Подключаемся к Lynn Community'
+            self.stage_changed.emit(stage)
             stage = 'ввод команды подключения'
             command = (
                 'extensions.MPCoreNetwork.connectToServer('
@@ -184,6 +195,51 @@ class DirectJoinWorker(QThread):
             self.done.emit('Команда подключения передана BeamMP. Проверь экран игры: должно начаться соединение и загрузка сервера.')
         except Exception as exc:
             self.done.emit('Ошибка на этапе «' + stage + '»: ' + str(exc))
+
+class JoinSplash(QWidget):
+    def __init__(self):
+        super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setFixedSize(560, 330)
+        self.setStyleSheet('QWidget#splash {background:#070a10;border:1px solid #174b86;border-radius:22px;} QLabel#logo {color:#f4f8ff;font-size:32px;font-weight:900;letter-spacing:8px;} QLabel#tag {color:#4e9fff;font-size:10px;font-weight:800;letter-spacing:4px;} QLabel#headline {color:#f3f6fc;font-size:22px;font-weight:800;} QLabel#stage {color:#9aa9bd;font-size:12px;} QLabel#hint {color:#56677e;font-size:10px;} QProgressBar {background:#131d2b;border:0;border-radius:4px;height:7px;} QProgressBar::chunk {background:#258cff;border-radius:4px;}')
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(2,2,2,2)
+        panel = QFrame()
+        panel.setObjectName('splash')
+        outer.addWidget(panel)
+        layout = QVBoxLayout(panel)
+        layout.setContentsMargins(34,30,34,26)
+        layout.setSpacing(13)
+        logo = QLabel('LYNN')
+        logo.setObjectName('logo')
+        logo.setAlignment(Qt.AlignCenter)
+        tag = QLabel('COMMUNITY  /  BEAMMP')
+        tag.setObjectName('tag')
+        tag.setAlignment(Qt.AlignCenter)
+        headline = QLabel('ГОТОВИМ ЗАЕЗД')
+        headline.setObjectName('headline')
+        headline.setAlignment(Qt.AlignCenter)
+        self.stage = QLabel('Запускаем игру…')
+        self.stage.setObjectName('stage')
+        self.stage.setAlignment(Qt.AlignCenter)
+        self.progress = QProgressBar()
+        self.progress.setRange(0,0)
+        hint = QLabel('Пожалуйста, не закрывайте игру')
+        hint.setObjectName('hint')
+        hint.setAlignment(Qt.AlignCenter)
+        layout.addStretch()
+        layout.addWidget(logo)
+        layout.addWidget(tag)
+        layout.addSpacing(15)
+        layout.addWidget(headline)
+        layout.addWidget(self.stage)
+        layout.addSpacing(8)
+        layout.addWidget(self.progress)
+        layout.addWidget(hint)
+        layout.addStretch()
+
+    def set_stage(self, value):
+        self.stage.setText(value + '…')
 
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -326,7 +382,12 @@ class MainWindow(QMainWindow):
             self.connect_btn.setEnabled(False)
             self.connect_btn.setText('ЗАПУСКАЕМ ИГРУ…')
             self.status.setText('●  ОЖИДАНИЕ BEAMNG.DRIVE')
+            self.join_splash = JoinSplash()
+            self.join_splash.show()
+            screen = QApplication.primaryScreen().availableGeometry()
+            self.join_splash.move(screen.center() - self.join_splash.rect().center())
             self.join_worker = DirectJoinWorker(self.server_address)
+            self.join_worker.stage_changed.connect(self.join_splash.set_stage)
             self.join_worker.done.connect(self.on_direct_join_done)
             self.join_worker.start()
         except Exception as exc:
@@ -335,10 +396,12 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, APP_NAME, 'Не удалось запустить BeamMP Launcher:\n' + str(exc))
 
     def on_direct_join_done(self, message):
+        if hasattr(self, 'join_splash'):
+            self.join_splash.close()
         self.connect_btn.setEnabled(True)
         self.connect_btn.setText('ПОДКЛЮЧИТЬСЯ')
         self.status.setText('●  ГОТОВ К ПОДКЛЮЧЕНИЮ')
-        if message.startswith('Не удалось'):
+        if message.startswith('Не удалось') or message.startswith('Ошибка'):
             QMessageBox.warning(self, APP_NAME, message + '\n\nМожно подключиться вручную через Direct Connect.')
         else:
             self.status.setText('●  ОТПРАВЛЕН ЗАПРОС НА ПОДКЛЮЧЕНИЕ')
