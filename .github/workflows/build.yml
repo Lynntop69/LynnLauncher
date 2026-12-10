@@ -42,7 +42,7 @@ jobs:
         run: |
           @'
           #define MyAppName "Lynn Launcher"
-          #define MyAppVersion "0.5.1"
+          #define MyAppVersion "0.5.2"
           #define MyAppPublisher "Lynn Community"
           #define MyAppExeName "LynnLauncher.exe"
 
