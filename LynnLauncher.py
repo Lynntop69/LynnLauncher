@@ -160,6 +160,16 @@ class DirectJoinWorker(QThread):
             stage = 'открытие консоли BeamNG.drive'
             pyautogui.press('grave')
             time.sleep(1)
+            stage = 'переход в меню BeamMP Multiplayer'
+            pyperclip.copy("core_gamestate.setGameState('multiplayer', 'beammp', 'multiplayer')")
+            pyautogui.hotkey('ctrl', 'v')
+            time.sleep(0.5)
+            pyautogui.press('enter')
+            time.sleep(8)
+
+            stage = 'повторное открытие консоли BeamNG.drive'
+            pyautogui.press('grave')
+            time.sleep(1)
             stage = 'ввод команды подключения'
             command = (
                 'extensions.MPCoreNetwork.connectToServer('
@@ -170,7 +180,8 @@ class DirectJoinWorker(QThread):
             pyautogui.hotkey('ctrl', 'v')
             time.sleep(0.5)
             pyautogui.press('enter')
-            self.done.emit('Команда подключения отправлена. Если игра не подключилась, пришли скриншот консоли BeamNG.drive.')
+            time.sleep(2)
+            self.done.emit('Команда подключения передана BeamMP. Проверь экран игры: должно начаться соединение и загрузка сервера.')
         except Exception as exc:
             self.done.emit('Ошибка на этапе «' + stage + '»: ' + str(exc))
 
