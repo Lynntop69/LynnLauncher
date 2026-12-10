@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 APP_NAME = "Lynn Launcher"
-VERSION = "0.5.0"
+VERSION = "0.5.1"
 CONFIG_URL = "https://lynnpanel.lynntop.site/api/launcher-config"
 RELEASES_API = "https://api.github.com/repos/Lynntop69/LynnLauncher/releases/latest"
 
@@ -133,12 +133,14 @@ class DirectJoinWorker(QThread):
         self.address = address
 
     def run(self):
+        stage = 'проверка адреса сервера'
         try:
             host, port_text = self.address.rsplit(':', 1)
             port = int(port_text)
             if not (1 <= port <= 65535):
                 raise ValueError('Некорректный порт сервера.')
 
+            stage = 'поиск окна BeamNG.drive'
             deadline = time.time() + 240
             game_window = None
             while time.time() < deadline:
@@ -152,12 +154,13 @@ class DirectJoinWorker(QThread):
             if game_window is None:
                 raise RuntimeError('Окно BeamNG.drive не появилось за 4 минуты.')
 
-            game_window.activate()
-            time.sleep(45)  # allow BeamNG and the BeamMP UI to finish loading
+            stage = 'активация окна игры'
             game_window.activate()
             time.sleep(2)
-            pyautogui.hotkey('shift', 'grave')
+            stage = 'открытие консоли BeamNG.drive'
+            pyautogui.press('grave')
             time.sleep(1)
+            stage = 'ввод команды подключения'
             command = (
                 'extensions.MPCoreNetwork.connectToServer('
                 + repr(host) + ', ' + str(port)
@@ -167,9 +170,9 @@ class DirectJoinWorker(QThread):
             pyautogui.hotkey('ctrl', 'v')
             time.sleep(0.5)
             pyautogui.press('enter')
-            self.done.emit('Команда подключения отправлена в BeamNG.drive.')
+            self.done.emit('Команда подключения отправлена. Если игра не подключилась, пришли скриншот консоли BeamNG.drive.')
         except Exception as exc:
-            self.done.emit('Не удалось выполнить автоматическое подключение: ' + str(exc))
+            self.done.emit('Ошибка на этапе «' + stage + '»: ' + str(exc))
 
 class MainWindow(QMainWindow):
     def __init__(self):
