@@ -196,7 +196,7 @@ class MainWindow(QMainWindow):
         actions = QVBoxLayout()
         self.update_btn = QPushButton("ПРОВЕРИТЬ ОБНОВЛЕНИЯ")
         self.update_btn.setObjectName("secondary")
-        self.update_btn.clicked.connect(self.check_updates)
+        self.update_btn.clicked.connect(self.handle_update_button)
         self.site_btn = QPushButton("САЙТ СООБЩЕСТВА")
         self.site_btn.setObjectName("secondary")
         self.site_btn.clicked.connect(lambda: webbrowser.open("https://lynnpanel.lynntop.site/"))
@@ -262,6 +262,12 @@ class MainWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.critical(self, APP_NAME, "Не удалось запустить BeamMP Launcher:\n" + str(exc))
 
+    def handle_update_button(self):
+        if self.latest_asset:
+            self.install_update()
+        else:
+            self.check_updates()
+
     def check_updates(self):
         self.update_btn.setEnabled(False)
         self.update_status.setText("Проверяем GitHub Releases…")
@@ -303,11 +309,6 @@ class MainWindow(QMainWindow):
         self.latest_asset = asset
         self.update_status.setText("Доступна новая версия " + latest + ".")
         self.update_btn.setText("СКАЧАТЬ И УСТАНОВИТЬ")
-        try:
-            self.update_btn.clicked.disconnect()
-        except (RuntimeError, TypeError):
-            pass
-        self.update_btn.clicked.connect(self.install_update)
 
     def install_update(self):
         if not self.latest_asset:
