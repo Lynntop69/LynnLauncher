@@ -12,6 +12,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QThread, Signal, QTimer
 from PySide6.QtGui import QIcon
 import pyautogui
+import pyperclip
 from PySide6.QtWidgets import (
     QApplication, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
     QPushButton, QProgressBar, QVBoxLayout, QWidget
@@ -152,15 +153,19 @@ class DirectJoinWorker(QThread):
                 raise RuntimeError('Окно BeamNG.drive не появилось за 4 минуты.')
 
             game_window.activate()
+            time.sleep(45)  # allow BeamNG and the BeamMP UI to finish loading
+            game_window.activate()
             time.sleep(2)
-            pyautogui.press('grave')
+            pyautogui.hotkey('shift', 'grave')
             time.sleep(1)
             command = (
                 'extensions.MPCoreNetwork.connectToServer('
                 + repr(host) + ', ' + str(port)
                 + ', "Lynn and Qveezzz", false)'
             )
-            pyautogui.write(command, interval=0.015)
+            pyperclip.copy(command)
+            pyautogui.hotkey('ctrl', 'v')
+            time.sleep(0.5)
             pyautogui.press('enter')
             self.done.emit('Команда подключения отправлена в BeamNG.drive.')
         except Exception as exc:
