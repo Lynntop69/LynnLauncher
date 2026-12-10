@@ -32,7 +32,7 @@ jobs:
 
       - name: Build launcher executable
         run: |
-          pyinstaller --noconfirm --clean --onefile --windowed --name LynnLauncher --icon=assets/lynn-icon.ico --add-data "assets/lynn-icon.ico;assets" LynnLauncher.py
+          pyinstaller --noconfirm --clean --onefile --windowed --name LynnLauncher --uac-admin --icon=assets/lynn-icon.ico --add-data "assets/lynn-icon.ico;assets" LynnLauncher.py
 
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
@@ -42,7 +42,7 @@ jobs:
         run: |
           @'
           #define MyAppName "Lynn Launcher"
-          #define MyAppVersion "0.4.0"
+          #define MyAppVersion "0.5.0"
           #define MyAppPublisher "Lynn Community"
           #define MyAppExeName "LynnLauncher.exe"
 
