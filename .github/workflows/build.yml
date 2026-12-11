@@ -42,7 +42,7 @@ jobs:
         run: |
           @'
           #define MyAppName "Lynn Launcher"
-          #define MyAppVersion "0.5.4"
+          #define MyAppVersion "__APP_VERSION__"
           #define MyAppPublisher "Lynn Community"
           #define MyAppExeName "LynnLauncher.exe"
 
@@ -77,7 +77,35 @@ jobs:
 
           [Run]
           Filename: "{app}\LynnLauncher.exe"; Description: "Запустить Lynn Launcher"; Flags: postinstall nowait skipifsilent
-          '@ | Set-Content -Encoding UTF8 installer.iss
+          '@
+          $versionLine = Select-String -Path LynnLauncher.py -Pattern '^VERSION = "([^"]+)"
+
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LynnLauncher-Windows-Installer
+          path: dist/LynnLauncher-Setup.exe
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Lynn Launcher ${{ github.ref_name }}
+          generate_release_notes: true
+          files: dist/LynnLauncher-Setup.exe
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+          if (-not $versionLine) { throw "VERSION not found in LynnLauncher.py" }
+          $appVersion = $versionLine.Matches[0].Groups[1].Value
+          $installer = $installer.Replace('__APP_VERSION__', $appVersion)
+          $installer | Set-Content -Encoding UTF8 installer.iss
 
       - name: Build Windows installer
         shell: pwsh
