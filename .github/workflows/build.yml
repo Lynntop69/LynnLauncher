@@ -78,7 +78,11 @@ jobs:
           [Run]
           Filename: "{app}\LynnLauncher.exe"; Description: "Запустить Lynn Launcher"; Flags: postinstall nowait skipifsilent
           '@
-          $versionLine = Select-String -Path LynnLauncher.py -Pattern '^VERSION = "([^"]+)"
+          $versionLine = Get-Content LynnLauncher.py | Where-Object { $_.StartsWith('VERSION = "') } | Select-Object -First 1
+          if (-not $versionLine) { throw "VERSION not found in LynnLauncher.py" }
+          $appVersion = $versionLine.Split('"')[1]
+          $installer = $installer.Replace('__APP_VERSION__', $appVersion)
+          $installer | Set-Content -Encoding UTF8 installer.iss
 
       - name: Build Windows installer
         shell: pwsh
