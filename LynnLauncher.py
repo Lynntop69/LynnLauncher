@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 APP_NAME = "Lynn Launcher"
-VERSION = "0.5.3"
+VERSION = "0.5.4"
 CONFIG_URL = "https://lynnpanel.lynntop.site/api/launcher-config"
 RELEASES_API = "https://api.github.com/repos/Lynntop69/LynnLauncher/releases/latest"
 
@@ -176,9 +176,9 @@ class DirectJoinWorker(QThread):
             pyautogui.press('enter')
             time.sleep(8)
 
-            stage = 'повторное открытие консоли BeamNG.drive'
-            pyautogui.press('grave')
-            time.sleep(1)
+            # Lua-консоль после выполнения команды остаётся открытой.
+            # Не нажимаем grave повторно до ввода команды подключения,
+            # иначе консоль закроется и команда попадёт в игровой интерфейс.
             stage = 'Подключаемся к Lynn Community'
             self.stage_changed.emit(stage)
             stage = 'ввод команды подключения'
@@ -192,6 +192,8 @@ class DirectJoinWorker(QThread):
             time.sleep(0.5)
             pyautogui.press('enter')
             time.sleep(2)
+            # Закрываем консоль уже после выполнения команды подключения.
+            pyautogui.press('grave')
             self.done.emit('Команда подключения передана BeamMP. Проверь экран игры: должно начаться соединение и загрузка сервера.')
         except Exception as exc:
             self.done.emit('Ошибка на этапе «' + stage + '»: ' + str(exc))
