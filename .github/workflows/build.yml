@@ -40,7 +40,7 @@ jobs:
       - name: Create installer script
         shell: pwsh
         run: |
-          @'
+          $installer = @'
           #define MyAppName "Lynn Launcher"
           #define MyAppVersion "__APP_VERSION__"
           #define MyAppPublisher "Lynn Community"
