@@ -28,27 +28,27 @@ def resource_path(relative):
     return str(Path(base) / relative)
 
 STYLE = """
-QMainWindow, QWidget#root { background: #050608; color: #f4f6fb; }
-QFrame#panel { background: #0b0d11; border: 1px solid #1c222c; border-radius: 18px; }
-QLabel#brand { color: #f6f8fc; font-size: 25px; font-weight: 800; letter-spacing: 3px; }
-QLabel#sub { color: #737d8d; font-size: 10px; letter-spacing: 3px; }
-QLabel#section { color: #8c97a8; font-size: 10px; font-weight: 700; letter-spacing: 2px; }
-QLabel#status { color: #aab4c3; font-size: 12px; }
-QLabel#version { color: #566171; font-size: 10px; }
-QPushButton#connect {
- background: #e9f2ff; color: #050608; border: 0; border-radius: 12px;
- padding: 17px; font-size: 13px; font-weight: 900; letter-spacing: 2px;
-}
-QPushButton#connect:hover { background: #ffffff; }
-QPushButton#connect:disabled { background: #333a45; color: #7d8795; }
-QPushButton#secondary {
- background: #10141b; color: #cbd4e2; border: 1px solid #252d39;
- border-radius: 10px; padding: 11px 15px; font-size: 11px; font-weight: 700;
-}
-QPushButton#secondary:hover { background: #171d26; border-color: #3b82f6; }
-QPushButton#secondary:disabled { color: #697384; }
-QProgressBar { background: #11151c; border: 0; border-radius: 3px; height: 5px; }
-QProgressBar::chunk { background: #3985ff; border-radius: 3px; }
+QMainWindow, QWidget#root { background: #070a10; color: #eef3fb; }
+QFrame#panel { background: #0d1420; border: 1px solid #1d2b40; border-radius: 17px; }
+QFrame#identity { background: #0a101a; border: 1px solid #1a2a40; border-radius: 17px; }
+QLabel#brand { color: #f5f8ff; font-size: 30px; font-weight: 900; letter-spacing: 5px; }
+QLabel#sub { color: #6f8caf; font-size: 9px; font-weight: 800; letter-spacing: 3px; }
+QLabel#section { color: #6e8db4; font-size: 9px; font-weight: 800; letter-spacing: 2px; }
+QLabel#status { color: #a9bdd5; font-size: 11px; font-weight: 700; }
+QLabel#version { color: #53647b; font-size: 9px; letter-spacing: 1px; }
+QLabel#heroTitle { color: #f4f7fc; font-size: 34px; font-weight: 900; }
+QLabel#body { color: #8293aa; font-size: 12px; }
+QLabel#micro { color: #52657e; font-size: 9px; letter-spacing: 1px; }
+QPushButton#connect { background: #8dbbff; color: #07101d; border: 0; border-radius: 10px; padding: 17px 20px; font-size: 12px; font-weight: 900; letter-spacing: 2px; }
+QPushButton#connect:hover { background: #b6d4ff; }
+QPushButton#connect:pressed { background: #6ea8f7; }
+QPushButton#connect:disabled { background: #27364a; color: #70829a; }
+QPushButton#secondary { background: #101b2a; color: #bdcce0; border: 1px solid #263a54; border-radius: 9px; padding: 11px 14px; font-size: 10px; font-weight: 800; letter-spacing: 1px; }
+QPushButton#secondary:hover { background: #16263a; border-color: #568ed5; }
+QPushButton#secondary:pressed { background: #1d314a; }
+QPushButton#secondary:disabled { color: #586b83; }
+QProgressBar { background: #172235; border: 0; border-radius: 3px; height: 5px; }
+QProgressBar::chunk { background: #77adf5; border-radius: 3px; }
 """
 
 def version_tuple(value):
@@ -214,14 +214,14 @@ class MainWindow(QMainWindow):
         root.setObjectName("root")
         self.setCentralWidget(root)
         layout = QVBoxLayout(root)
-        layout.setContentsMargins(42, 34, 42, 28)
-        layout.setSpacing(18)
+        layout.setContentsMargins(34, 28, 34, 24)
+        layout.setSpacing(17)
 
         header = QHBoxLayout()
         brand_col = QVBoxLayout()
         brand = QLabel("LYNN")
         brand.setObjectName("brand")
-        sub = QLabel("COMMUNITY  /  BEAMMP")
+        sub = QLabel("MOTORSPORTS  /  COMMUNITY")
         sub.setObjectName("sub")
         brand_col.addWidget(brand)
         brand_col.addWidget(sub)
@@ -232,37 +232,71 @@ class MainWindow(QMainWindow):
         header.addWidget(self.status, alignment=Qt.AlignVCenter)
         layout.addLayout(header)
 
+        content = QHBoxLayout()
+        content.setSpacing(14)
+        identity = QFrame()
+        identity.setObjectName("identity")
+        identity.setFixedWidth(220)
+        identity_layout = QVBoxLayout(identity)
+        identity_layout.setContentsMargins(20, 22, 20, 20)
+        identity_layout.setSpacing(12)
+        identity_layout.addStretch(1)
+        identity_tag = QLabel("LYNN COMMUNITY")
+        identity_tag.setObjectName("section")
+        identity_layout.addWidget(identity_tag)
+        identity_title = QLabel("ТВОЯ\nДОРОГА.")
+        identity_title.setStyleSheet("font-size: 27px; font-weight: 900; color: #edf4ff;")
+        identity_title.setWordWrap(True)
+        identity_layout.addWidget(identity_title)
+        identity_desc = QLabel("Свободный дрифт. Свои люди. Одна точка входа.")
+        identity_desc.setObjectName("body")
+        identity_desc.setWordWrap(True)
+        identity_layout.addWidget(identity_desc)
+        identity_layout.addSpacing(18)
+        identity_line = QFrame()
+        identity_line.setFixedHeight(2)
+        identity_line.setStyleSheet("background: #5b9be8; border: 0; max-width: 46px;")
+        identity_layout.addWidget(identity_line)
+        identity_note = QLabel("BEAMMP  /  PRIVATE SERVER")
+        identity_note.setObjectName("micro")
+        identity_layout.addWidget(identity_note)
+        identity_layout.addStretch(1)
+        content.addWidget(identity)
+
         hero = QFrame()
         hero.setObjectName("panel")
         hero_layout = QVBoxLayout(hero)
-        hero_layout.setContentsMargins(30, 30, 30, 30)
-        hero_layout.setSpacing(13)
-
-        eyebrow = QLabel("ТВОЁ МЕСТО В ИГРЕ")
+        hero_layout.setContentsMargins(27, 25, 27, 24)
+        hero_layout.setSpacing(12)
+        eyebrow = QLabel("01  /  QUICK JOIN")
         eyebrow.setObjectName("section")
         hero_layout.addWidget(eyebrow)
-
-        title = QLabel("Время заехать.")
-        title.setStyleSheet("font-size: 34px; font-weight: 800; color: #f5f7fb;")
+        title = QLabel("Заезжай в игру.")
+        title.setObjectName("heroTitle")
         hero_layout.addWidget(title)
-
-        desc = QLabel("Подключайся к Lynn Community одним нажатием.")
-        desc.setStyleSheet("font-size: 13px; color: #788394;")
+        desc = QLabel("Lynn Launcher сам откроет BeamNG.drive и отправит запрос на подключение.")
+        desc.setObjectName("body")
+        desc.setWordWrap(True)
         hero_layout.addWidget(desc)
-
-        hero_layout.addSpacing(15)
-        self.connect_btn = QPushButton("ПОДКЛЮЧИТЬСЯ")
+        hero_layout.addStretch(1)
+        self.connect_btn = QPushButton("ПОДКЛЮЧИТЬСЯ  →")
         self.connect_btn.setObjectName("connect")
         self.connect_btn.setEnabled(False)
         self.connect_btn.clicked.connect(self.connect_server)
         hero_layout.addWidget(self.connect_btn)
-        layout.addWidget(hero, stretch=1)
+        self.join_hint = QLabel("Подключение выполняется автоматически — без ручного ввода адреса.")
+        self.join_hint.setObjectName("micro")
+        self.join_hint.setWordWrap(True)
+        hero_layout.addWidget(self.join_hint)
+        content.addWidget(hero, stretch=1)
+        layout.addLayout(content, stretch=1)
 
         bottom = QHBoxLayout()
         update_panel = QFrame()
         update_panel.setObjectName("panel")
         up = QVBoxLayout(update_panel)
-        up.setContentsMargins(20, 17, 20, 17)
+        up.setContentsMargins(18, 14, 18, 14)
+        up.setSpacing(7)
         update_title = QLabel("ОБНОВЛЕНИЯ")
         update_title.setObjectName("section")
         self.update_status = QLabel("Проверяем актуальную версию…")
@@ -274,12 +308,12 @@ class MainWindow(QMainWindow):
         up.addWidget(self.update_status)
         up.addWidget(self.progress)
         bottom.addWidget(update_panel, stretch=1)
-
         actions = QVBoxLayout()
+        actions.setSpacing(8)
         self.update_btn = QPushButton("ПРОВЕРИТЬ ОБНОВЛЕНИЯ")
         self.update_btn.setObjectName("secondary")
         self.update_btn.clicked.connect(self.handle_update_button)
-        self.site_btn = QPushButton("САЙТ СООБЩЕСТВА")
+        self.site_btn = QPushButton("САЙТ СООБЩЕСТВА  ↗")
         self.site_btn.setObjectName("secondary")
         self.site_btn.clicked.connect(lambda: webbrowser.open("https://lynnpanel.lynntop.site/"))
         actions.addWidget(self.update_btn)
@@ -288,7 +322,7 @@ class MainWindow(QMainWindow):
         layout.addLayout(bottom)
 
         footer = QHBoxLayout()
-        foot = QLabel("LYNN COMMUNITY")
+        foot = QLabel("LYNN  /  EST. COMMUNITY")
         foot.setObjectName("section")
         ver = QLabel("VERSION " + VERSION)
         ver.setObjectName("version")
