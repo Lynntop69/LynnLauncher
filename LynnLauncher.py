@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 APP_NAME = "Lynn Launcher"
-VERSION = "0.5.5"
+VERSION = "0.5.6"
 CONFIG_URL = "https://lynnpanel.lynntop.site/api/launcher-config"
 RELEASES_API = "https://api.github.com/repos/Lynntop69/LynnLauncher/releases/latest"
 
@@ -322,17 +322,15 @@ class MainWindow(QMainWindow):
 
     def connect_server(self):
         if not self.server_address:
-            QMessageBox.warning(self, APP_NAME, "Сервер пока недоступен. Попробуй позже.")
+            self.status.setText("●  СЕРВЕР ПОКА НЕДОСТУПЕН")
+            self.join_hint.setText("Не удалось получить адрес сервера. Попробуй проверить соединение позже.")
             return
         launcher = find_beammp()
         if not launcher:
-            answer = QMessageBox.question(
-                self, APP_NAME,
-                "BeamMP Launcher не найден. Открыть официальный сайт для установки?",
-                QMessageBox.Yes | QMessageBox.No
-            )
-            if answer == QMessageBox.Yes:
-                webbrowser.open("https://beammp.com/")
+            self.status.setText("●  BEAMMP LAUNCHER НЕ НАЙДЕН")
+            self.join_hint.setText("Установи официальный BeamMP Launcher, затем снова нажми «Подключиться».")
+            self.connect_btn.setEnabled(True)
+            self.connect_btn.setText("ПОВТОРИТЬ ПОДКЛЮЧЕНИЕ  →")
             return
         try:
             subprocess.Popen([str(launcher)])
@@ -342,19 +340,24 @@ class MainWindow(QMainWindow):
             self.join_worker = DirectJoinWorker(self.server_address)
             self.join_worker.done.connect(self.on_direct_join_done)
             self.join_worker.start()
+            self.showMinimized()
         except Exception as exc:
             self.connect_btn.setEnabled(True)
             self.connect_btn.setText('ПОДКЛЮЧИТЬСЯ')
-            QMessageBox.critical(self, APP_NAME, 'Не удалось запустить BeamMP Launcher:\n' + str(exc))
+            self.status.setText("●  ОШИБКА ЗАПУСКА BEAMMP")
+            self.join_hint.setText("Не удалось запустить BeamMP Launcher: " + str(exc))
 
     def on_direct_join_done(self, message):
         self.connect_btn.setEnabled(True)
         self.connect_btn.setText('ПОДКЛЮЧИТЬСЯ')
-        self.status.setText('●  ГОТОВ К ПОДКЛЮЧЕНИЮ')
         if message.startswith('Не удалось') or message.startswith('Ошибка'):
-            QMessageBox.warning(self, APP_NAME, message + '\n\nМожно подключиться вручную через Direct Connect.')
+            self.status.setText("●  НЕ УДАЛОСЬ ПОДКЛЮЧИТЬСЯ")
+            self.join_hint.setText(message + " Можно попробовать ещё раз.")
+            self.showNormal()
+            self.activateWindow()
         else:
-            self.status.setText('●  ОТПРАВЛЕН ЗАПРОС НА ПОДКЛЮЧЕНИЕ')
+            self.status.setText("●  ЗАПРОС НА ПОДКЛЮЧЕНИЕ ОТПРАВЛЕН")
+            self.join_hint.setText("BeamMP получил команду подключения. Ожидай загрузку сервера в игре.")
 
     def handle_update_button(self):
         if self.latest_asset:
