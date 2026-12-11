@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 APP_NAME = "Lynn Launcher"
-VERSION = "0.5.6"
+VERSION = "0.5.7"
 CONFIG_URL = "https://lynnpanel.lynntop.site/api/launcher-config"
 RELEASES_API = "https://api.github.com/repos/Lynntop69/LynnLauncher/releases/latest"
 
@@ -164,9 +164,11 @@ class DirectJoinWorker(QThread):
             time.sleep(2)
             stage = 'Подготавливаем BeamMP Multiplayer'
             self.stage_changed.emit(stage)
-            stage = 'открытие консоли BeamNG.drive'
-            pyautogui.press('grave')
-            time.sleep(1)
+            stage = 'открытие Lua-консоли клавишей ~'
+            # BeamNG console hotkey is Shift + the physical grave key.
+            # A bare grave press does not reproduce the user's ~ shortcut.
+            pyautogui.hotkey('shift', '`')
+            time.sleep(1.5)
             stage = 'Загружаем интерфейс BeamMP'
             self.stage_changed.emit(stage)
             stage = 'переход в меню BeamMP Multiplayer'
@@ -192,8 +194,9 @@ class DirectJoinWorker(QThread):
             time.sleep(0.5)
             pyautogui.press('enter')
             time.sleep(2)
-            # Закрываем консоль уже после выполнения команды подключения.
-            pyautogui.press('grave')
+            # Close the console using the same shortcut used to open it.
+            time.sleep(1)
+            pyautogui.hotkey('shift', '`')
             self.done.emit('Команда подключения передана BeamMP. Проверь экран игры: должно начаться соединение и загрузка сервера.')
         except Exception as exc:
             self.done.emit('Ошибка на этапе «' + stage + '»: ' + str(exc))
